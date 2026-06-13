@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Simulateur de match de tennis</title>
+    <link rel="stylesheet" href="style.css">
+        <link rel="icon" type="image/png" href="favicon.png">
+
+</head>
+
+<body>
+
+    <h1><img src="favicon.png" alt="" width="32" height="32"> Simulateur de match de tennis</h1>
+
+    <h2>Paramètres des joueurs</h2>
+    <label>Nom joueur 1 : <input id="nom1" value="Thomas"></label><br>
+    <label>Niveau joueur 1 (1-10) : <input id="niveau1" type="number" min="1" max="10" value="7"></label>
+    <br><br>
+    <label>Nom joueur 2 : <input id="nom2" value="Paul"></label><br>
+    <label>Niveau joueur 2 (1-10) : <input id="niveau2" type="number" min="1" max="10" value="5"></label>
+    <br><br>
+
+    <button onclick="genererPoints()">Générer 150 points aléatoirement</button>
+    <button onclick="calculerScore()">Calculer le score</button>
+    <div id="Tableau">
+        <div id="zonePoints">
+            <h2>Points générés</h2>
+            Aucun point généré pour le moment.
+        </div>
+        <div id="zoneResultat">
+            <h2>Résultat</h2>
+            Pas encore de résultat.
+        </div>
+    </div>
+
+<script>
+
+        const nom1Input = document.getElementById("nom1");
+        const nom2Input = document.getElementById("nom2");
+        const niveau1Input = document.getElementById("niveau1");
+        const niveau2Input = document.getElementById("niveau2");
+        const zonePoints = document.getElementById("zonePoints");
+        const zoneResultat = document.getElementById("zoneResultat");
+
+        let listePoints = [];
+
+        function genererPoints() {
+            const niveau1 = Number(niveau1Input.value);
+            const niveau2 = Number(niveau2Input.value);
+            const probaJoueur1 = niveau1 / (niveau1 + niveau2);
+
+            listePoints = [];
+            for (let i = 0; i < 150; i++) {
+                listePoints.push(Math.random() < probaJoueur1 ? "J1" : "J2");
+            }
+
+            let texte = "";
+            for (let i = 0; i < listePoints.length; i++) {
+                const nom = listePoints[i] === "J1" ? nom1Input.value : nom2Input.value;
+                texte += (i + 1) + ":" + nom + " ";
+            }
+
+            zonePoints.innerHTML = texte;
+            zoneResultat.textContent = "Pas encore de résultat.";
+        }
+
+        async function calculerScore() {
+            const reponse = await fetch("api.php", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    points: listePoints,
+                    nom1: nom1Input.value,
+                    nom2: nom2Input.value
+                })
+            });
+
+            const r = await reponse.json();
+            afficherResultat(r);
+        }
+
+        function afficherResultat(r) {
+
+            // Titre
+            let html = "🎾 Résultat : ";
+            if (r.matchTermine) {
+                html += "<strong>Victoire de " + r.vainqueur + "</strong>";
+            } else {
+                html += "<strong>Jeu en cours, pas de vainqueur</strong>";
+            }
+
+            // Tableau des sets
+            html += "<table border='1'><tr><th></th>";
+            for (let i = 0; i < r.sets.length; i++) {
+                html += "<th>Set " + (i + 1) + "</th>";
+            }
+            if (!r.matchTermine) html += "<th>Current Game</th>";
+            html += "</tr>";
+
+            const noms = [nom1Input.value, nom2Input.value];
+            for (let j = 0; j < 2; j++) {
+                html += "<tr><td>" + noms[j] + "</td>";
+                for (let i = 0; i < r.sets.length; i++) {
+                    html += "<td>" + r.sets[i][j] + "</td>";
+                }
+                if (!r.matchTermine) {
+                    const score = j === 0 ? r.scoreJeuJ1 : r.scoreJeuJ2;
+                    html += "<td>" + score + "</td>";
+                }
+                html += "</tr>";
+            }
+            html += "</table>";
+
+            // Détail des jeux par set (ex: 4-2, 4-0...)
+            html += "<h3>Détail des jeux</h3>";
+            for (let i = 0; i < r.jeux.length; i++) {
+                html += "<p><strong>Set " + (i + 1) + " :</strong> ";
+
+                let scores = [];
+                for (let j = 0; j < r.jeux[i].length; j++) {
+                    scores.push(r.jeux[i][j][0] + "-" + r.jeux[i][j][1]);
+                }
+                html += scores.join(", ");
+
+                html += "</p>";
+            }
+
+            zoneResultat.innerHTML = html;
+        }
+
+    </script>
+
+</body>
+
+</html>
